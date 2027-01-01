@@ -1,0 +1,1 @@
+"""GameTranslator desktop application."""

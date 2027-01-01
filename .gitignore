@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+models/
+work/
+outputs/
+native/*.dll
+runtime/
+settings.json
+*.spec
+native/tiny-models/
+native/peel-listen-1/**/*.onnx
