@@ -52,6 +52,9 @@ def apply_appearance(app, prefs):
                             else ("#ffffff", "#ffffff", "#18263b"))
     hover = "#35465e" if dark else "#e5efff"
     muted = "#b4c6df" if dark else "#465d7b"
+    # Popup rows must not inherit the field colour as their highlight, or the
+    # label turns white-on-white in the light theme.
+    selection, selection_text = ("#427bd5", "#ffffff") if dark else ("#2865bf", "#ffffff")
     app.setStyleSheet(f"""
         QFrame#heroCard {{
             background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 {card_start},stop:1 {card_end});
@@ -74,9 +77,13 @@ def apply_appearance(app, prefs):
         QCheckBox::indicator {{ width: 15px; height: 15px; border-radius: 4px;
             border: 1px solid {border}; background: {field}; }}
         QCheckBox::indicator:checked {{ background: #3569bb; border: 2px solid #82a8e5; }}
-        QLineEdit, QComboBox, QSpinBox {{ background: {field}; border: 1px solid {border};
+        QLineEdit, QSpinBox {{ background: {field}; border: 1px solid {border};
             border-radius: 7px; padding: 5px 7px; }}
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border: 1px solid #487fd0; }}
+        QLineEdit:focus, QSpinBox:focus {{ border: 1px solid #487fd0; }}
+        QComboBox {{ border: 1px solid {border}; border-radius: 7px; padding: 5px 7px; }}
+        QComboBox:focus {{ border: 1px solid #487fd0; }}
+        QComboBox QListView {{ background: {field}; border: 1px solid {border};
+            selection-background-color: {selection}; selection-color: {selection_text}; }}
     """)
     app.setLayoutDirection(Qt.RightToLeft if prefs["language"] == "fa" else Qt.LeftToRight)
 
