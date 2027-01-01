@@ -1,0 +1,57 @@
+name: Build beta release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt pyinstaller==6.16.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Download speech models and translation runtime
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe scripts/download-peel.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\.venv\Scripts\python.exe scripts/download-tiny.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\scripts\install-llama.ps1
+      - name: Prepare Inno Setup 6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'inno6'
+          $exe = Join-Path $env:RUNNER_TEMP 'inno6.exe'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $exe
+          $p = Start-Process $exe -ArgumentList @('/PORTABLE=1','/VERYSILENT','/CURRENTUSER','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $dir + '"')) -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Inno Setup preparation failed' }
+          "INNO_ISCC=$dir\ISCC.exe" >> $env:GITHUB_ENV
+      - name: Build and test installer
+        shell: pwsh
+        run: .\scripts\build-installer.ps1 -IsccPath $env:INNO_ISCC
+      - name: Prepare ASR archives
+        shell: pwsh
+        run: |
+          Compress-Archive -Path native/peel-listen-1,licenses/Apache-2.0.txt,licenses/Silero-VAD-MIT.txt -DestinationPath outputs/GameTranslator-ASR-Peel-Listen-1.zip -CompressionLevel Optimal
+          Compress-Archive -Path native/tiny-models,licenses/Apache-2.0.txt,licenses/Silero-VAD-MIT.txt -DestinationPath outputs/GameTranslator-ASR-TinyASR.zip -CompressionLevel Optimal
+      - name: Upload beta assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v0.1.0-beta outputs/GameTranslator-0.1.0-beta-Windows-x64-Setup.exe outputs/GameTranslator-ASR-Peel-Listen-1.zip outputs/GameTranslator-ASR-TinyASR.zip --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
