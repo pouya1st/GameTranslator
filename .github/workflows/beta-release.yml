@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - 'v0.2.0-beta'
+      - 'v*-beta'
 
 permissions:
   contents: write
@@ -49,16 +49,21 @@ jobs:
           "INNO_ISCC=$dir\ISCC.exe" >> $env:GITHUB_ENV
       - name: Build and test installer
         shell: pwsh
-        run: .\scripts\build-installer.ps1 -IsccPath $env:INNO_ISCC
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GAMETRANSLATOR_VERSION = $env:GITHUB_REF_NAME -replace '^v', '' }
+          .\scripts\build-installer.ps1 -IsccPath $env:INNO_ISCC
       - name: Upload beta assets
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v0.2.0-beta *> $null
+          if ($env:GITHUB_REF_TYPE -ne 'tag') { Write-Host 'Not a tag build; skipping release upload.'; exit 0 }
+          $Tag = $env:GITHUB_REF_NAME
+          $Version = $Tag -replace '^v', ''
+          gh release view $Tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.2.0-beta --target $env:GITHUB_SHA --prerelease --title 'GameTranslator v0.2.0-beta' --notes 'Windows x64 beta. Setup and portable builds. Speech and translation models are not bundled. Download a speech model from the Listening tab.'
+            gh release create $Tag --target $env:GITHUB_SHA --prerelease --title "GameTranslator $Tag" --notes 'Windows x64 beta. Setup and portable builds. Speech and translation models are not bundled. Download a speech model from the Listening tab.'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload v0.2.0-beta outputs/GameTranslator-0.2.0-beta-Windows-x64-Setup.exe outputs/GameTranslator-0.2.0-beta-Windows-x64-Portable.zip
+          gh release upload $Tag "outputs/GameTranslator-$Version-Windows-x64-Setup.exe" "outputs/GameTranslator-$Version-Windows-x64-Portable.zip"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

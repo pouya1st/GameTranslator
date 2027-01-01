@@ -1,4 +1,6 @@
-#define AppVersion "0.3.0"
+#ifndef AppVersion
+  #define AppVersion "0.3.0"
+#endif
 [Setup]
 AppId={{2CBE06CF-A930-47B3-882C-9A61B7A8D4B0}
 AppName=GameTranslator
@@ -10,7 +12,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\outputs
-OutputBaseFilename=GameTranslator-0.3.0-Windows-x64-Setup
+OutputBaseFilename=GameTranslator-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2/normal
 SolidCompression=yes
 UninstallDisplayIcon={app}\GameTranslator.exe

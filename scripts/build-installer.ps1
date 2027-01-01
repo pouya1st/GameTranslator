@@ -11,6 +11,11 @@ if (-not $SkipFreeze) {
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed.' }
 }
 $Internal = Join-Path $Root 'work/frozen/GameTranslator/_internal'
+$Version = $env:GAMETRANSLATOR_VERSION
+if (-not $Version) {
+    $Version = (& $Python -c "import gametranslator.updates as u; print(u.VERSION)")
+    if ($LASTEXITCODE -ne 0 -or -not $Version) { throw 'Could not determine release version.' }
+}
 & $Python -c "import pathlib,shutil,sys,wasmtime; p=pathlib.Path(wasmtime.__file__).parent/'win32-x86_64'/'_wasmtime.dll'; d=pathlib.Path(sys.argv[1])/'wasmtime'/'win32-x86_64'; d.mkdir(parents=True,exist_ok=True); shutil.copy2(p,d/p.name)" $Internal
 if ($LASTEXITCODE -ne 0) { throw 'Wasmtime runtime copy failed.' }
 New-Item -ItemType Directory -Force "$Internal/native", "$Internal/runtime/llama", "$Internal/licenses", outputs | Out-Null
@@ -35,10 +40,10 @@ try {
 }
 $Models = Get-ChildItem "$Root/work/frozen/GameTranslator" -Recurse -File | Where-Object { $_.Name -match '\.onnx$|\.gguf$|\.tzf\.gz$|\.onnx\.gz$' }
 if ($Models) { throw 'Model weights must not be included in release builds.' }
-& $IsccPath packaging/GameTranslator.iss
+& $IsccPath "/DAppVersion=$Version" packaging/GameTranslator.iss
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
-$Portable = Join-Path $Root 'work/portable-v0.3'
+$Portable = Join-Path $Root "work/portable-$Version"
 New-Item -ItemType Directory -Force $Portable | Out-Null
 Copy-Item "$Root/work/frozen/GameTranslator" $Portable -Recurse -Force
 Set-Content -Path "$Portable/GameTranslator/portable.flag" -Value 'Portable mode' -Encoding ascii
-Compress-Archive -Path "$Portable/GameTranslator" -DestinationPath "$Root/outputs/GameTranslator-0.3.0-Windows-x64-Portable.zip" -Force
+Compress-Archive -Path "$Portable/GameTranslator" -DestinationPath "$Root/outputs/GameTranslator-$Version-Windows-x64-Portable.zip" -Force
