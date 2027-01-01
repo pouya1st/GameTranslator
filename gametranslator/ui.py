@@ -53,7 +53,7 @@ class Control(QWidget):
         self.peel_models.setEnabled(self.asr_engine.currentIndex() == 0)
         self.models.setEnabled(self.asr_engine.currentIndex() == 1)
         self.asr_engine.currentIndexChanged.connect(self.asr_changed)
-        self.hymt = QLineEdit(str(Path.home() / "Downloads" / "translate model" / "HY-MT1.5-1.8B-Q8_0.gguf"))
+        self.hymt = QLineEdit()
         self.add_path(form, "HY-MT GGUF file", self.hymt, file=True)
         self.translate = QCheckBox("Translate to Persian")
         self.translate.setChecked(Path(self.hymt.text()).is_file())

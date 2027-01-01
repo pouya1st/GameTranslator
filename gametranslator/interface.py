@@ -256,7 +256,7 @@ class DesktopControl(Control):
         saved = load_locations()
         defaults = {
             "peel": [resource_root() / "native" / "peel-listen-1", data_root() / "models" / "peel-listen-1"],
-            "tiny": [resource_root() / "native" / "tiny-models", Path.home() / "Downloads" / "game translation project", data_root() / "models" / "tinyasr"],
+            "tiny": [resource_root() / "native" / "tiny-models", data_root() / "models" / "tinyasr"],
         }
         for engine, field in (("peel", self.peel_models), ("tiny", self.models)):
             candidates = ([Path(saved[engine])] if isinstance(saved.get(engine), str) else []) + defaults[engine]

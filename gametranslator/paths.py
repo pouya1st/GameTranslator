@@ -32,4 +32,4 @@ def default_tiny_models():
     bundled = resource_root() / "native" / "tiny-models"
     if bundled.is_dir():
         return bundled
-    return Path.home() / "Downloads" / "game translation project"
+    return data_root() / "models" / "tinyasr"

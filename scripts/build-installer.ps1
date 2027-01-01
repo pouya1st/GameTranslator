@@ -11,10 +11,14 @@ if (-not $SkipFreeze) {
     if ($LASTEXITCODE -ne 0) { throw 'PyInstaller failed.' }
 }
 $Internal = Join-Path $Root 'work/frozen/GameTranslator/_internal'
+$AppVersion = (& $Python -c "import gametranslator.updates as u; print(u.VERSION)").Trim()
+if ($LASTEXITCODE -ne 0 -or -not $AppVersion) { throw 'Could not determine application version.' }
 $Version = $env:GAMETRANSLATOR_VERSION
-if (-not $Version) {
-    $Version = (& $Python -c "import gametranslator.updates as u; print(u.VERSION)")
-    if ($LASTEXITCODE -ne 0 -or -not $Version) { throw 'Could not determine release version.' }
+if (-not $Version) { $Version = $AppVersion }
+$Version = $Version.Trim()
+if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw "Invalid release version: $Version" }
+if ($Version -ne $AppVersion) {
+    throw "Release version $Version does not match gametranslator/updates.py VERSION $AppVersion. Update VERSION and the README files before tagging."
 }
 & $Python -c "import pathlib,shutil,sys,wasmtime; p=pathlib.Path(wasmtime.__file__).parent/'win32-x86_64'/'_wasmtime.dll'; d=pathlib.Path(sys.argv[1])/'wasmtime'/'win32-x86_64'; d.mkdir(parents=True,exist_ok=True); shutil.copy2(p,d/p.name)" $Internal
 if ($LASTEXITCODE -ne 0) { throw 'Wasmtime runtime copy failed.' }
