@@ -2,6 +2,9 @@ name: Build beta release
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'v0.2.0-beta'
 
 permissions:
   contents: write
