@@ -13,7 +13,7 @@ from gametranslator.updates import newest_release, version_key
 def test_preferences_roundtrip(tmp_path):
     path = tmp_path / "preferences.json"
     assert load_preferences(path) is None
-    prefs = {"language": "fa", "theme": "dark", "check_updates": False}
+    prefs = {"language": "fa", "theme": "dark", "check_updates": False, "low_power": False}
     save_preferences(prefs, path)
     assert load_preferences(path) == prefs
     path.write_text("invalid", encoding="utf-8")
@@ -23,9 +23,10 @@ def test_preferences_roundtrip(tmp_path):
 def test_release_order_and_drafts():
     releases = [{"tag_name": "v0.3.0", "draft": True},
                 {"tag_name": "v0.2.0-beta"}, {"tag_name": "v0.2.0"}]
-    assert newest_release(releases)["tag_name"] == "v0.2.0"
+    assert newest_release(releases, current="0.2.0-beta")["tag_name"] == "v0.2.0"
     assert version_key("invalid") is None
     assert newest_release([{"tag_name": "v0.1.0"}]) is None
+    assert newest_release([{"tag_name": "v0.4.0-beta", "prerelease": True}]) is None
 
 
 def test_download_verifies_and_reuses_files(tmp_path, monkeypatch):
@@ -76,7 +77,7 @@ def test_desktop_language_and_tabs(tmp_path, monkeypatch):
     apply_appearance(app, prefs)
     window = DesktopControl(prefs)
     assert window.start.text() == "شروع شنیدن"
-    assert window.findChild(QTabWidget).count() == 3
+    assert window.findChild(QTabWidget).count() == 5
     window.asr_engine.setCurrentIndex(1)
     window.backend.setCurrentIndex(2)
     window.offline_fallback.setChecked(True)

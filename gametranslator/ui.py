@@ -9,6 +9,7 @@ from .pipeline import Pipeline
 from .overlay import Overlay
 from .groq_translate import parse_keys
 from .paths import resource_root, settings_file, default_tiny_models
+from .model_manager import model_ready
 
 
 ROOT = resource_root()
@@ -21,6 +22,7 @@ class Bridge(QObject):
     connection_notice = Signal(bool, str)
     status = Signal(str)
     done = Signal()
+    metrics = Signal(object)
 
 
 class Control(QWidget):
@@ -58,7 +60,7 @@ class Control(QWidget):
         form.addRow(self.translate)
         self.backend = QComboBox()
         self.backend.addItems(["Local HY-MT (offline)", "Google Cloud Translation (online)",
-                               "Google Web (no API key)", "Groq (online)"])
+                               "Google Web (no API key)", "Groq (online)", "Automatic selection"])
         form.addRow("Translator", self.backend)
         self.google_key = QLineEdit()
         self.google_key.setEchoMode(QLineEdit.Password)
@@ -86,8 +88,8 @@ class Control(QWidget):
         self.refine.toggled.connect(self.set_refinement)
         form.addRow(self.refine)
         self.backend.currentIndexChanged.connect(self.backend_changed)
-        self.low_cpu = QCheckBox("Low CPU ASR (slower updates)")
-        self.low_cpu.setChecked(False)
+        self.low_cpu = QCheckBox("Automatic low-power mode")
+        self.low_cpu.setChecked(True)
         form.addRow(self.low_cpu)
         self.size = QSpinBox()
         self.size.setRange(14, 48)
@@ -155,9 +157,9 @@ class Control(QWidget):
 
     def backend_changed(self, index):
         online = index != 0
-        self.google_key.setEnabled(index == 1)
-        self.groq_keys.setEnabled(index == 3)
-        self.groq_model.setEnabled(index == 3)
+        self.google_key.setEnabled(index in (1, 4))
+        self.groq_keys.setEnabled(index in (3, 4))
+        self.groq_model.setEnabled(index in (3, 4))
         self.offline_fallback.setEnabled(index == 2)
         if online:
             self.live_drafts.setChecked(False)
@@ -185,15 +187,15 @@ class Control(QWidget):
         if not peel and not runtime.is_file():
             self.set_status("TinyASR native/tinyasr.wasm is missing.")
             return
-        if peel and not (Path(self.peel_models.text()) / "71mb" / "encoder.int8.onnx").is_file():
-            self.set_status("Peel Listen model missing. Run scripts/download-peel.py or select its model folder.")
+        if not model_ready("peel" if peel else "tiny", Path(self.peel_models.text() if peel else self.models.text())):
+            self.set_status("Select a model folder or download the selected speech model first.")
             return
         index = self.backend.currentIndex()
         online = self.translate.isChecked() and index != 0
         if online and index == 1 and not self.google_key.text().strip():
             self.set_status("Enter a Google Cloud Translation API key first.")
             return
-        if online and index == 3:
+        if online and (index == 3 or (index == 4 and self.groq_keys.text().strip())):
             try:
                 parse_keys(self.groq_keys.text())
                 if not self.groq_model.text().strip():
@@ -213,14 +215,16 @@ class Control(QWidget):
                                  self.bridge.subtitle.emit, self.bridge.status.emit, self.bridge.done.emit,
                                  refine=self.refine.isChecked(), low_cpu=self.low_cpu.isChecked(),
                                  live=self.live_drafts.isChecked(),
-                                 backend={1: "google", 2: "google_web", 3: "groq"}.get(index, "local") if online else "local",
+                                 backend={1: "google", 2: "google_web", 3: "groq", 4: "auto"}.get(index, "local") if online else "local",
                                  google_key=self.google_key.text() if online else "",
                                  fallback_model=Path(self.hymt.text()) if use_fallback else None,
                                  source_subtitle=self.bridge.sourced_subtitle.emit if use_fallback else None,
                                  connection_notice=self.bridge.connection_notice.emit if online and index == 2 else None,
                                  asr_engine="peel" if peel else "tiny",
+                                 auto_model=Path(self.hymt.text()) if online and index == 4 and Path(self.hymt.text()).is_file() else None,
+                                 metrics=self.bridge.metrics.emit,
                                  peel_models=Path(self.peel_models.text()) if peel else None,
-                                 groq_keys=self.groq_keys.text() if online and index == 3 else "",
+                                 groq_keys=self.groq_keys.text() if online and index in (3, 4) else "",
                                  groq_model=self.groq_model.text().strip())
         self.asr_engine.setEnabled(False)
         self.live_drafts.setEnabled(False)
@@ -246,9 +250,9 @@ class Control(QWidget):
         self.stop.setEnabled(False)
         self.live_drafts.setEnabled(self.backend.currentIndex() == 0)
         self.backend.setEnabled(True)
-        self.google_key.setEnabled(self.backend.currentIndex() == 1)
-        self.groq_keys.setEnabled(self.backend.currentIndex() == 3)
-        self.groq_model.setEnabled(self.backend.currentIndex() == 3)
+        self.google_key.setEnabled(self.backend.currentIndex() in (1, 4))
+        self.groq_keys.setEnabled(self.backend.currentIndex() in (3, 4))
+        self.groq_model.setEnabled(self.backend.currentIndex() in (3, 4))
         self.offline_fallback.setEnabled(self.backend.currentIndex() == 2)
         self.translate.setEnabled(True)
         self.overlay.clear()

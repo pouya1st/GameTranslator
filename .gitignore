@@ -9,6 +9,8 @@ native/*.dll
 runtime/
 settings.json
 preferences.json
+model-locations.json
+logs/
 *.spec
 native/tiny-models/
 native/peel-listen-1/**/*.onnx

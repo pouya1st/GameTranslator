@@ -4,6 +4,7 @@ import re
 
 import numpy as np
 import sherpa_onnx as sherpa
+from .model_manager import model_files
 
 
 def tidy_text(text):
@@ -24,10 +25,10 @@ def tidy_text(text):
 class PeelASR:
     """Windowed transducer decoding. The upstream model is an offline recognizer."""
     def __init__(self, model_dir: Path, low_cpu=False):
-        folder = model_dir / "71mb"
-        required = [folder / name for name in ("encoder.int8.onnx", "decoder.int8.onnx",
+        files = model_files("peel", model_dir)
+        required = [files["71mb/" + name] for name in ("encoder.int8.onnx", "decoder.int8.onnx",
                     "joiner.int8.onnx", "tokens.txt")]
-        required += [model_dir / "bpe.vocab", model_dir / "low-memory.cfg", model_dir / "silero_vad.onnx"]
+        required += [files[name] for name in ("bpe.vocab", "low-memory.cfg", "silero_vad.onnx")]
         missing = [str(path) for path in required if not path.is_file()]
         if missing:
             raise FileNotFoundError("Peel Listen files missing: " + ", ".join(missing))
@@ -35,10 +36,10 @@ class PeelASR:
             encoder=str(required[0]), decoder=str(required[1]), joiner=str(required[2]),
             tokens=str(required[3]), model_type="transducer", num_threads=1 if low_cpu else 3,
             decoding_method="modified_beam_search", max_active_paths=4,
-            modeling_unit="bpe", bpe_vocab=str(model_dir / "bpe.vocab"),
-            provider="cpu:" + str(model_dir / "low-memory.cfg"))
+            modeling_unit="bpe", bpe_vocab=str(files["bpe.vocab"]),
+            provider="cpu:" + str(files["low-memory.cfg"]))
         config = sherpa.VadModelConfig()
-        config.silero_vad.model = str(model_dir / "silero_vad.onnx")
+        config.silero_vad.model = str(files["silero_vad.onnx"])
         config.silero_vad.threshold = 0.4
         config.silero_vad.min_silence_duration = .65
         config.silero_vad.max_speech_duration = 10
@@ -46,6 +47,7 @@ class PeelASR:
         self.vad = sherpa.VoiceActivityDetector(config, 30)
         self.pending = np.empty(0, dtype=np.float32)
         self.last_partial_samples = 0
+        self.partial_interval = 19200
 
     def decode(self, samples):
         samples = np.ascontiguousarray(samples, dtype=np.float32)
@@ -76,7 +78,7 @@ class PeelASR:
                 self.last_partial_samples = 0
             if self.vad.is_speech_detected():
                 segment = self.vad.current_segment.samples
-                if len(segment) >= 16000 and len(segment) - self.last_partial_samples >= 19200:
+                if len(segment) >= 16000 and len(segment) - self.last_partial_samples >= getattr(self, "partial_interval", 19200):
                     self.last_partial_samples = len(segment)
                     text = self.decode(segment)
                     if text:

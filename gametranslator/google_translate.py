@@ -6,6 +6,7 @@ from urllib.request import Request, urlopen
 
 
 class GoogleTranslate:
+    timeout = 15
     def __init__(self, api_key: str):
         self.api_key = api_key.strip()
         if not self.api_key:
@@ -20,7 +21,7 @@ class GoogleTranslate:
                           data=body, headers={"Content-Type": "application/json; charset=utf-8",
                                               "X-Goog-Api-Key": self.api_key}, method="POST")
         try:
-            with urlopen(request, timeout=15) as response:
+            with urlopen(request, timeout=self.timeout) as response:
                 result = json.load(response)
             return html.unescape(result["data"]["translations"][0]["translatedText"]).strip()
         except HTTPError as exc:

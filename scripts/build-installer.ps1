@@ -37,8 +37,8 @@ $Models = Get-ChildItem "$Root/work/frozen/GameTranslator" -Recurse -File | Wher
 if ($Models) { throw 'Model weights must not be included in release builds.' }
 & $IsccPath packaging/GameTranslator.iss
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
-$Portable = Join-Path $Root 'work/portable-v0.2'
+$Portable = Join-Path $Root 'work/portable-v0.3'
 New-Item -ItemType Directory -Force $Portable | Out-Null
 Copy-Item "$Root/work/frozen/GameTranslator" $Portable -Recurse -Force
 Set-Content -Path "$Portable/GameTranslator/portable.flag" -Value 'Portable mode' -Encoding ascii
-Compress-Archive -Path "$Portable/GameTranslator" -DestinationPath "$Root/outputs/GameTranslator-0.2.0-beta-Windows-x64-Portable.zip" -Force
+Compress-Archive -Path "$Portable/GameTranslator" -DestinationPath "$Root/outputs/GameTranslator-0.3.0-Windows-x64-Portable.zip" -Force

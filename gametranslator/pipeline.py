@@ -3,6 +3,8 @@ from pathlib import Path
 from queue import Empty, Full, Queue
 from threading import Condition, Event, Thread
 import time
+import logging
+from .diagnostics import event as log_event
 
 from .audio import Loopback
 from .tiny_wasm import TinyWasm
@@ -12,6 +14,9 @@ from .google_translate import GoogleTranslate
 from .google_web import GoogleWeb, WebTranslationError
 from .groq_translate import GroqTranslate, GroqTranslationError
 from .streaming import StableStream, StreamText, join_words
+from .adaptive import AdaptiveLoad
+from .translation_cache import TranslationCache
+from .auto_translate import AutoTranslator, AutoTranslationError
 
 
 def committed_text(event: dict) -> str:
@@ -53,7 +58,7 @@ class TranslationJobs:
 class Pipeline:
     WEB_RETRY_SECONDS = 15
 
-    def __init__(self, root: Path, models: Path, translation: Path | None, subtitle, status, done, refine=False, low_cpu=False, live=False, backend="local", google_key="", fallback_model=None, source_subtitle=None, connection_notice=None, asr_engine="tiny", peel_models=None, groq_keys="", groq_model="openai/gpt-oss-20b"):
+    def __init__(self, root: Path, models: Path, translation: Path | None, subtitle, status, done, refine=False, low_cpu=False, live=False, backend="local", google_key="", fallback_model=None, source_subtitle=None, connection_notice=None, asr_engine="tiny", peel_models=None, groq_keys="", groq_model="openai/gpt-oss-20b", auto_model=None, metrics=None):
         self.root, self.models, self.translation = root, models, translation
         self.subtitle, self.status, self.done = subtitle, status, done
         self.refine = refine
@@ -72,6 +77,10 @@ class Pipeline:
         self.jobs = TranslationJobs()
         self.stream = StreamText() if self.live else StableStream()
         self.translation_seconds = 0.0
+        self.auto_model = auto_model
+        self.metrics = metrics or (lambda _: None)
+        self.cache = TranslationCache()
+        self.adaptive = AdaptiveLoad()
         self.web_retry_at = 0.0
 
     def stop(self):
@@ -95,6 +104,7 @@ class Pipeline:
                 except Full:
                     raise RuntimeError("ASR fell behind audio. Stop and restart listening.")
         except Exception as exc:
+            log_event("Audio capture failed (" + type(exc).__name__ + ")", logging.ERROR)
             self.status(f"Audio error: {exc}")
             self.stop_event.set()
         finally:
@@ -119,13 +129,17 @@ class Pipeline:
                     start = time.perf_counter()
                     source = ""
                     try:
-                        if isinstance(translator, GoogleWeb):
+                        result = self.cache.get(text)
+                        if result is not None:
+                            pass
+                        elif isinstance(translator, GoogleWeb):
                             if self.web_retry_at:
                                 raise WebTranslationError("Google Web is paused.")
                             result = translator.translate(text, final=True)
                             source = "Google Web" if self.fallback_model else ""
                         else:
                             result = translator.translate(text, final=True)
+                        self.cache.put(text, result)
                     except WebTranslationError as exc:
                         if not self.web_retry_at:
                             self.web_retry_at = time.monotonic() + self.WEB_RETRY_SECONDS
@@ -143,11 +157,15 @@ class Pipeline:
                             result = fallback.translate(text, final=True)
                             source = "Offline HY-MT"
                         except Exception as fallback_error:
+                            log_event("Offline fallback failed (" + type(fallback_error).__name__ + ")", logging.ERROR)
                             self.status(f"Offline fallback error: {fallback_error}")
                             continue
                     except GroqTranslationError as exc:
                         self.groq_error = str(exc)
                         self.status(self.groq_error)
+                        continue
+                    except AutoTranslationError:
+                        self.status("Automatic translation temporarily unavailable")
                         continue
                     if isinstance(translator, GroqTranslate):
                         self.groq_error = ""
@@ -158,7 +176,10 @@ class Pipeline:
                         else:
                             self.subtitle(ident, result, True)
                     continue
-                if last and last[:2] == (ident, text) and not (final and self.refine):
+                cached = self.cache.get(text) if final else None
+                if cached is not None:
+                    result = cached
+                elif last and last[:2] == (ident, text) and not (final and self.refine):
                     result = last[2]
                 else:
                     start = time.perf_counter()
@@ -181,10 +202,13 @@ class Pipeline:
                     if cancelled:
                         continue
                 last = (ident, text, result)
+                if final:
+                    self.cache.put(text, result)
                 if not self.stop_event.is_set() and result:
                     self.subtitle(ident, result, final)
         except Exception as exc:
             if not self.stop_event.is_set():
+                log_event("Translation failed (" + type(exc).__name__ + ")", logging.ERROR)
                 self.status(f"Translation error: {exc}")
                 self.stop_event.set()
         finally:
@@ -228,7 +252,19 @@ class Pipeline:
             else:
                 self.status("Loading TinyASR")
                 asr = TinyWasm(self.root / "native" / "tinyasr.wasm", self.models, low_cpu=self.low_cpu)
-            if self.backend == "google_web":
+            if self.backend == "auto":
+                providers = {"Google Web": GoogleWeb()}
+                if self.google_key.strip():
+                    providers["Google Cloud"] = GoogleTranslate(self.google_key)
+                if self.groq_keys.strip():
+                    providers["Groq"] = GroqTranslate(self.groq_keys, self.groq_model)
+                for provider in providers.values():
+                    provider.timeout = 4
+                factory = (lambda: HYMT(self.auto_model, self.root / "runtime" / "llama" / "llama-server.exe")) if self.auto_model else None
+                translator = AutoTranslator(providers, factory, lambda name: self.status("Automatic translator: " + name))
+                self.status("Probing translation providers")
+                translator.probe()
+            elif self.backend == "google_web":
                 self.status("Using Google Web Translation")
                 translator = GoogleWeb()
             elif self.backend == "groq":
@@ -249,6 +285,7 @@ class Pipeline:
             capture_thread.start()
             measure_at = time.perf_counter()
             asr_seconds = audio_seconds = 0.0
+            chunks = 0
             while not self.stop_event.is_set():
                 try:
                     samples = self.audio_queue.get(timeout=.1)
@@ -256,14 +293,24 @@ class Pipeline:
                     self.publish(self.stream.tick(), bool(translator))
                     continue
                 start = time.perf_counter()
+                if hasattr(asr, "partial_interval"):
+                    asr.partial_interval = 44800 if self.low_cpu and self.adaptive.low else 19200
                 events = asr.push(samples)
                 asr_seconds += time.perf_counter() - start
+                chunks += 1
                 audio_seconds += len(samples) / 16000
                 for event in events:
                     self.publish(self.stream.consume(event), bool(translator))
                 self.publish(self.stream.tick(), bool(translator))
                 if time.perf_counter() - measure_at >= 3:
                     ratio = asr_seconds / audio_seconds if audio_seconds else 0
+                    if self.low_cpu:
+                        self.adaptive.observe(self.audio_queue.qsize(), ratio)
+                    else:
+                        self.adaptive = AdaptiveLoad()
+                    self.metrics({"rtf": ratio, "translation_ms": self.translation_seconds * 1000,
+                                  "asr_ms": 1000 * asr_seconds / max(1, chunks),
+                                  "queue": self.audio_queue.qsize(), "low": self.adaptive.low})
                     remaining = max(0, int(self.web_retry_at - time.monotonic()))
                     notice = f" | Google Web retry in {remaining}s" if remaining else ""
                     if self.groq_error:
@@ -271,7 +318,9 @@ class Pipeline:
                     self.status(f"Listening | ASR RTF {ratio:.2f} | Translation {self.translation_seconds:.2f}s | Audio queue {self.audio_queue.qsize()}{notice}")
                     measure_at = time.perf_counter()
                     asr_seconds = audio_seconds = 0.0
+                    chunks = 0
         except Exception as exc:
+            log_event("Processing failed (" + type(exc).__name__ + ")", logging.ERROR)
             self.status(f"Pipeline error: {exc}")
         finally:
             self.stop_event.set()

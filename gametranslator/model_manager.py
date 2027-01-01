@@ -22,13 +22,44 @@ MODELS = {
 }
 
 
+def model_files(engine, folder):
+    """Accept the upstream layout or a folder containing the files together."""
+    folder = Path(folder)
+    if folder.is_file():
+        folder = folder.parent
+    result = {}
+    for name in MODELS[engine][1]:
+        relative = Path(name)
+        options = [folder / relative]
+        if engine == "peel":
+            options.append(folder / relative.name)
+            if folder.name.lower() == "71mb":
+                options.append(folder.parent / relative)
+        result[name] = next((path for path in options if path.is_file()), options[0])
+    return result
+
+
+def locate_model(engine, selected):
+    if not str(selected):
+        return None
+    selected = Path(selected)
+    base = selected.parent if selected.is_file() else selected
+    candidates = [base.parent, base] if base.name.lower() == "71mb" else [base]
+    candidates += [base / name for name in ("peel-listen-1", "tiny-models", "tinyasr", "71mb")]
+    for folder in candidates:
+        if all(path.is_file() for path in model_files(engine, folder).values()):
+            return folder
+    return None
+
+
 def model_ready(engine, folder):
-    return all((Path(folder) / name).is_file() for name in MODELS[engine][1])
+    return locate_model(engine, folder) is not None
 
 
-def download_model(engine, folder, progress=lambda _: None, opener=None, cancelled=lambda: False):
+def download_model(engine, folder, progress=lambda _: None, opener=None, cancelled=lambda: False,
+                   transfer_progress=lambda *_: None):
     base, files = MODELS[engine]
-    for name, expected in files.items():
+    for index, (name, expected) in enumerate(files.items()):
         if cancelled():
             raise DownloadCancelled()
         target = Path(folder) / name
@@ -36,13 +67,16 @@ def download_model(engine, folder, progress=lambda _: None, opener=None, cancell
         if target.is_file():
             with target.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() == expected:
+                    transfer_progress(name, index + 1, len(files), 0, 0)
                     continue
         partial = target.with_name(target.name + ".part")
         digest = hashlib.sha256()
         try:
             progress(name)
+            transfer_progress(name, index, len(files), 0, 0)
             if opener is None:
-                fetch_file(base + name, partial, cancelled)
+                fetch_file(base + name, partial, cancelled,
+                           progress=lambda received, total: transfer_progress(name, index, len(files), received, total))
                 with partial.open("rb") as stream:
                     digest = hashlib.file_digest(stream, "sha256")
             else:
@@ -53,5 +87,6 @@ def download_model(engine, folder, progress=lambda _: None, opener=None, cancell
             if digest.hexdigest() != expected:
                 raise ValueError(f"Model checksum mismatch: {name}")
             partial.replace(target)
+            transfer_progress(name, index + 1, len(files), 0, 0)
         finally:
             partial.unlink(missing_ok=True)

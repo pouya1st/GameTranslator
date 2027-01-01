@@ -4,6 +4,7 @@ GameTranslator uses the components below. Their licenses apply to those componen
 
 | Component | Source | License |
 | --- | --- | --- |
+| Desktop card styling inspiration | [Fluffy Hound 44 by byllzz](https://uiverse.io/byllzz/fluffy-hound-44) | MIT, see [license](licenses/Uiverse-byllzz-MIT.txt). Adapted for Qt. |
 | Peel Listen 1, 71 MB English model | [Model card](https://huggingface.co/BananaPeelLabs/peel-listen-1) | Apache 2.0 |
 | TinyASR WebAssembly and en-fa model | [Source](https://github.com/dkaraush/tinyasr), [model card](https://huggingface.co/TelegramMessenger/TinyASR) | Apache 2.0 |
 | Silero VAD | [Source](https://github.com/snakers4/silero-vad) | MIT |

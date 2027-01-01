@@ -19,6 +19,9 @@ class Overlay(QWidget):
         self.settings_path = settings_path
         self.entries = {}
         self.font_size, self.opacity = 28, 75
+        self.font_family = "Segoe UI"
+        self.text_color = "#ffffff"
+        self.background_color = "#0c1018"
         self.editing = False
         self.drag = None
         self.stable_key = None
@@ -40,6 +43,11 @@ class Overlay(QWidget):
                 self.setGeometry(rect)
             self.font_size = max(14, min(48, int(settings.get("font_size", 28))))
             self.opacity = max(20, min(100, int(settings.get("opacity", 75))))
+            self.font_family = str(settings.get("font_family", self.font_family))
+            for attribute in ("text_color", "background_color"):
+                color = QColor(str(settings.get(attribute, getattr(self, attribute))))
+                if color.isValid():
+                    setattr(self, attribute, color.name())
         except (OSError, ValueError, KeyError, TypeError):
             pass
         self.base_geometry = QRect(self.geometry())
@@ -78,7 +86,9 @@ class Overlay(QWidget):
     def save(self):
         r = self.geometry() if self.editing else self.base_geometry
         data = {"geometry": [r.x(), r.y(), r.width(), r.height()],
-                "font_size": self.font_size, "opacity": self.opacity}
+                "font_size": self.font_size, "opacity": self.opacity,
+                "font_family": self.font_family, "text_color": self.text_color,
+                "background_color": self.background_color}
         self.settings_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     def set_editing(self, editing):
@@ -144,7 +154,7 @@ class Overlay(QWidget):
         base = self.base_geometry
         screen = QApplication.screenAt(base.center()) or QApplication.primaryScreen()
         available = screen.availableGeometry()
-        metrics = QFontMetrics(QFont("Segoe UI", self.font_size))
+        metrics = QFontMetrics(QFont(self.font_family, self.font_size))
         bounds = QRect(0, 0, max(1, base.width() - 36), 100000)
         flags = Qt.AlignCenter | Qt.TextWordWrap
         needed = sum(metrics.boundingRect(bounds, flags, item[0]).height() for item in self.entries.values()) + 25
@@ -187,7 +197,9 @@ class Overlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(12, 16, 24, int(255 * self.opacity / 100)))
+        background = QColor(self.background_color)
+        background.setAlpha(int(255 * self.opacity / 100))
+        painter.setBrush(background)
         painter.drawRoundedRect(self.rect().adjusted(2, 2, -2, -2), 12, 12)
         items = [(text, final) for text, final, _ in self.entries.values()]
         if self.editing and not items:
@@ -199,7 +211,7 @@ class Overlay(QWidget):
             flags = Qt.AlignCenter | Qt.TextWordWrap
             size = self.font_size
             while True:
-                font = QFont("Segoe UI", size)
+                font = QFont(self.font_family, size)
                 metrics = QFontMetrics(font)
                 bounds = QRect(0, 0, area.width(), 100000)
                 heights = [metrics.boundingRect(bounds, flags, text).height() for text, _ in items]
@@ -209,7 +221,7 @@ class Overlay(QWidget):
             painter.setFont(font)
             y = area.y() + max(0, (area.height() - sum(heights) - 5 * (len(items) - 1)) // 2)
             for (text, final), height in zip(items, heights):
-                painter.setPen(QColor("white" if final else "#c9e4ff"))
+                painter.setPen(QColor(self.text_color if final else "#c9e4ff"))
                 painter.drawText(QRect(area.x(), y, area.width(), height), flags, text)
                 y += height + 5
         if self.source_badge and self.entries:

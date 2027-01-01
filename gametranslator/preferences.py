@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from .paths import settings_file
 
-DEFAULTS = {"language": "en", "theme": "light", "check_updates": True}
+DEFAULTS = {"language": "en", "theme": "light", "check_updates": True, "low_power": True}
 
 
 def preference_path():
@@ -19,7 +19,8 @@ def load_preferences(path=None):
         return None
     return {"language": data.get("language") if data.get("language") in ("en", "fa") else "en",
             "theme": data.get("theme") if data.get("theme") in ("light", "dark") else "light",
-            "check_updates": bool(data.get("check_updates", True))}
+            "check_updates": bool(data.get("check_updates", True)),
+            "low_power": bool(data.get("low_power", True))}
 
 
 def save_preferences(data, path=None):

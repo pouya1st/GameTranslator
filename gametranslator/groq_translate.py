@@ -29,6 +29,7 @@ def parse_keys(value):
 
 
 class GroqTranslate:
+    timeout = 15
     def __init__(self, keys, model="openai/gpt-oss-20b"):
         self.entries = parse_keys(keys)
         self.model = model
@@ -59,7 +60,7 @@ class GroqTranslate:
             request = Request("https://api.groq.com/openai/v1/chat/completions", data=body, method="POST",
                               headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
             try:
-                with urlopen(request, timeout=15) as response:
+                with urlopen(request, timeout=self.timeout) as response:
                     data = json.load(response)
                 result = data["choices"][0]["message"]["content"].strip()
                 if not result:

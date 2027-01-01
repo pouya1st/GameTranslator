@@ -10,6 +10,7 @@ class WebTranslationError(RuntimeError):
 
 
 class GoogleWeb:
+    timeout = 12
     def translate(self, text: str, final: bool = False) -> str:
         if not text.strip():
             return ""
@@ -20,7 +21,7 @@ class GoogleWeb:
                           data=urlencode({"q": text}).encode("utf-8"), method="POST")
         try:
             try:
-                with urlopen(request, timeout=12) as response:
+                with urlopen(request, timeout=self.timeout) as response:
                     payload = json.load(response)
                 item = payload[0]
                 result = item[0] if isinstance(item, list) else item
@@ -30,7 +31,7 @@ class GoogleWeb:
                 params = urlencode({"client": "gtx", "dt": "t", "dj": "1", "sl": "en", "tl": "fa"})
                 fallback = Request("https://translate.googleapis.com/translate_a/single?" + params,
                                    data=urlencode({"q": text}).encode("utf-8"), method="POST")
-                with urlopen(fallback, timeout=12) as response:
+                with urlopen(fallback, timeout=self.timeout) as response:
                     payload = json.load(response)
                 result = "".join(item["trans"] for item in payload["sentences"])
             if not isinstance(result, str) or not result.strip():
