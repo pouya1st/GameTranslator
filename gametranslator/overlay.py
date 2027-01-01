@@ -6,6 +6,7 @@ import time
 from PySide6.QtCore import QPoint, QRect, QTimer, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from .i18n import tr
 
 
 def reading_seconds(text):
@@ -190,7 +191,7 @@ class Overlay(QWidget):
         painter.drawRoundedRect(self.rect().adjusted(2, 2, -2, -2), 12, 12)
         items = [(text, final) for text, final, _ in self.entries.values()]
         if self.editing and not items:
-            items = [("Subtitle area · Drag to move · Resize from edges", True)]
+            items = [(tr("Subtitle area · Drag to move · Resize from edges"), True)]
         if items:
             area = self.rect().adjusted(18, 10, -18, -10)
             if self.source_badge:

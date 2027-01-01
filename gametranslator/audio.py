@@ -1,15 +1,28 @@
-import math
+from functools import lru_cache
 import time
 import numpy as np
-from scipy.signal import resample_poly
+
+
+@lru_cache(maxsize=16)
+def _resample_plan(rate, length):
+    # Windowed low-pass filter suppresses frequencies above the new Nyquist limit.
+    cutoff = min(8000, rate / 2) * .94 / rate
+    x = np.arange(-31, 32, dtype=np.float64)
+    taps = 2 * cutoff * np.sinc(2 * cutoff * x) * np.hanning(len(x))
+    taps = (taps / taps.sum()).astype(np.float32)
+    positions = np.arange(round(length * 16000 / rate)) * rate / 16000
+    return taps, positions
 
 
 def to_mono_16k(raw: bytes, channels: int, rate: int) -> np.ndarray:
     samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
     mono = samples.reshape(-1, channels).mean(axis=1)
     if rate != 16000:
-        divisor = math.gcd(rate, 16000)
-        mono = resample_poly(mono, 16000 // divisor, rate // divisor)
+        if not len(mono):
+            return np.empty(0, dtype=np.float32)
+        taps, positions = _resample_plan(rate, len(mono))
+        filtered = np.convolve(mono, taps, mode="full")[31:31 + len(mono)]
+        mono = np.interp(positions, np.arange(len(mono)), filtered)
     return np.ascontiguousarray(mono, dtype=np.float32)
 
 

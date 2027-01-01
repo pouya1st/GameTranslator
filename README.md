@@ -1,40 +1,29 @@
 # GameTranslator
 
-**v0.1.0-beta · Windows 11 · English → Persian subtitles**
+**0.2.0-beta · Windows x64 · English speech to Persian subtitles**
 
-[فارسی](README.fa.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md)
+[فارسی](README.fa.md) · [Releases](https://github.com/pouya1st/GameTranslator/releases) · [MIT License](LICENSE)
 
-GameTranslator captures Windows playback audio through WASAPI loopback, recognizes English speech locally, and displays Persian subtitles in a movable floating overlay. It is a beta. Recognition and translation can make mistakes, and overlay visibility depends on the game and display mode.
+GameTranslator captures Windows playback through WASAPI loopback, recognizes speech locally and displays Persian subtitles in an adjustable overlay.
 
-## Install
+## Get started
 
-Download the Windows x64 setup EXE from the repository's Releases page and run it. It installs for the current user. Python is not required for the installer. Use **Borderless Windowed** mode in the game if the overlay is not visible in exclusive fullscreen.
+1. Download the **Setup EXE** or **Portable ZIP** from Releases. Extract the entire portable ZIP before running GameTranslator.exe.
+2. Choose your interface language and light or dark theme on first launch.
+3. In **Listening**, choose Peel Listen 1 or TinyASR. Download the selected model or browse to an existing model folder. Models are not bundled.
+4. In **Translation**, enable translation and select a provider. Google Web, Google Cloud and Groq send recognized text to their respective services. Cloud and Groq need your own keys. For offline HY-MT, select a separately obtained GGUF file.
+5. Preview and edit the overlay, then select **Start listening**. Borderless Windowed mode may be needed for some games.
 
-1. Open GameTranslator from the Start menu.
-2. Select a speech engine. Peel Listen 1 and TinyASR models are included.
-3. Choose a translator and enable **Translate to Persian**. Google Web needs no key and sends recognized text to Google. Groq and Google Cloud require your own API credentials and send text to those services. Availability and pricing depend on the provider.
-4. For offline translation, obtain a compatible HY-MT GGUF separately and select it in **HY-MT GGUF file**. The translation model is not distributed here.
-5. Use **Edit overlay** to move or resize subtitles, then select **Start listening**. **Preview overlay** shows a sample.
-
-The optional Google Web fallback requires a separately supplied local GGUF. API keys are entered at runtime. Online services may change or limit requests. Google Web is an unofficial integration and has no service guarantee.
+The portable build stores settings and downloaded models in GameTranslator-data beside the executable. The installed build uses LOCALAPPDATA\\GameTranslator. Update checks can be disabled in Preferences. The application checks GitHub releases and opens the release page only when requested.
 
 ## Build from source
 
-Use 64-bit Python 3.12 on Windows and create a virtual environment. Install the dependencies with `python -m pip install -r requirements.lock.txt`. Run `python -m gametranslator` from the repository root. Run tests with `python -m pytest -q`.
+Use 64-bit Python 3.12 on Windows. Create a virtual environment and install requirements.lock.txt. Run `python -m gametranslator` and run tests with `python -m pytest -q`.
 
-Source checkouts exclude the large ASR weights. Fetch them with `python scripts/download-peel.py` and `python scripts/download-tiny.py`, or extract the matching ASR archives from the release. The installer already includes both models.
+For release builds, install PyInstaller 6.16.0 and Inno Setup 6, then run `scripts/install-llama.ps1` and `scripts/build-installer.ps1 -IsccPath <path-to-ISCC.exe>`. Setup and portable outputs are written to outputs/. The build verifies the frozen application and excludes model weights.
 
-For an installer, install PyInstaller 6.16.0 and Inno Setup 6. The build also requires the optional llama.cpp CPU runtime, which can be fetched with `scripts/install-llama.ps1`. Run `scripts/build-installer.ps1 -IsccPath <path-to-ISCC.exe>` from PowerShell. The script writes the installer to `outputs/`. No translation GGUF is packaged.
+## Notes
 
-## Project layout
+The default Windows playback device may include audio from other applications. Exclusive fullscreen can hide overlays. Google Web is an unofficial integration and may change or be limited. Translation quality and latency depend on the speech and provider.
 
-- `gametranslator/` contains audio capture, speech engines, translation, pipeline and UI.
-- `native/` contains the included ASR model files and TinyASR WebAssembly module.
-- `packaging/` contains the application launcher and installer definition.
-- `scripts/` contains model and runtime preparation and installer build scripts.
-- `tests/` contains automated tests.
-- `licenses/` contains third-party license texts. See [notices](THIRD_PARTY_NOTICES.md) for sources and distribution terms.
-
-## Beta limitations
-
-Peel Listen 1 uses windowed offline decoding and may revise partial recognition. Latency depends on audio and hardware. Loopback captures the selected Windows playback device, including other sounds playing on it. Exclusive fullscreen and some games may prevent overlay display. Movie Mode is not included.
+GameTranslator source is MIT licensed. See [third-party notices](THIRD_PARTY_NOTICES.md) for separate component terms.

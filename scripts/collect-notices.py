@@ -11,7 +11,10 @@ packages = ("PySide6-Essentials", "shiboken6", "sherpa-onnx", "sherpa-onnx-core"
             "PyAudioWPatch", "wasmtime", "numpy", "scipy", "soundfile", "cffi",
             "pycparser", "sentencepiece", "PyYAML", "typing_extensions")
 for name in packages:
-    dist = metadata.distribution(name)
+    try:
+        dist = metadata.distribution(name)
+    except metadata.PackageNotFoundError:
+        continue
     for item in dist.files or ():
         parts = Path(str(item)).parts
         lower = str(item).lower()

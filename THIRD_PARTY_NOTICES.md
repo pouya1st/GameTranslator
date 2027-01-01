@@ -1,6 +1,6 @@
 # Third-party notices
 
-GameTranslator includes components from the projects below. Their licenses apply to those components. The application does not include a translation GGUF. Model and library authors retain their respective rights.
+GameTranslator uses the components below. Their licenses apply to those components. Release builds exclude speech and translation model weights. Optional speech downloads remain subject to their upstream licenses. Model and library authors retain their respective rights.
 
 | Component | Source | License |
 | --- | --- | --- |
@@ -12,10 +12,10 @@ GameTranslator includes components from the projects below. Their licenses apply
 | PySide6 / Qt / Shiboken | [Qt licensing](https://doc.qt.io/qtforpython-6/licenses.html) | LGPL 3 or applicable alternative terms |
 | Python | [License](https://docs.python.org/3/license.html) | PSF license |
 | PyAudioWPatch / PortAudio | [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch), [PortAudio](https://github.com/PortAudio/portaudio) | See included license texts |
-| Wasmtime, NumPy, SciPy and other Python dependencies | [Wasmtime](https://github.com/bytecodealliance/wasmtime), [NumPy](https://github.com/numpy/numpy), [SciPy](https://github.com/scipy/scipy) | See the installed distribution license texts |
+| Wasmtime, NumPy and other Python dependencies | [Wasmtime](https://github.com/bytecodealliance/wasmtime), [NumPy](https://github.com/numpy/numpy) | See the installed distribution license texts |
 
 License texts are in `licenses/` and, in the installer, `licenses/python-packages/`. The installer uses separate Qt DLLs and Python bindings. Users may replace compatible LGPL components with their own builds. Qt source is available from [Qt source repositories](https://code.qt.io/cgit/qt/qtbase.git/) and [Qt for Python source](https://code.qt.io/cgit/pyside/pyside-setup.git/). See the [LGPL obligations](https://www.qt.io/licensing/open-source-lgpl-obligations) for redistribution details. Qt may include additional third-party notices in its [license documentation](https://doc.qt.io/qt-6/licenses-used-in-qt.html).
 
 The included TinyASR module was built from revision `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`. The bundled TinyASR and Silero compressed files match the SHA-256 values published by TelegramMessenger on Hugging Face. Peel ONNX files were checked against the model repository's Git LFS SHA-256 values.
 
-The project itself has no license grant yet. Its owner can choose one separately. These notices are an attribution inventory and are not legal advice.
+GameTranslator's own source is distributed under the [MIT License](LICENSE). Third-party components remain subject to their respective licenses. These notices are an attribution inventory and are not legal advice.

@@ -10,13 +10,22 @@ def resource_root():
     return Path(__file__).resolve().parent.parent
 
 
-def settings_file():
+def data_root():
+    override = os.environ.get("GAMETRANSLATOR_DATA_DIR")
+    if override:
+        return Path(override)
     if getattr(sys, "frozen", False):
+        if (Path(sys.executable).parent / "portable.flag").is_file():
+            return Path(sys.executable).parent / "GameTranslator-data"
         base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-        folder = base / "GameTranslator"
-        folder.mkdir(parents=True, exist_ok=True)
-        return folder / "settings.json"
-    return resource_root() / "settings.json"
+        return base / "GameTranslator"
+    return resource_root()
+
+
+def settings_file():
+    folder = data_root()
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "settings.json"
 
 
 def default_tiny_models():
